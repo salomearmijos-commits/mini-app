@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pharma Pet · Sistema de Inventario y Ventas</title>
+
+<!-- Tipografías -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Librerías externas (CDN) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+/* ============================================================
+   TOKENS DE DISEÑO — Pharma Pet
+   Paleta: teal profundo (marca/salud), menta claro (fondo),
+   coral (acciones/alertas), ámbar (advertencias/vencimientos).
+   ============================================================ */
+:root{
+  --teal-900:#0B3D3E;
+  --teal-700:#0F5257;
+  --teal-500:#147A80;
+  --mint-100:#EAF6F4;
+  --mint-050:#F6FBFA;
+  --coral:#FF6B5C;
+  --coral-dark:#E5493A;
+  --amber:#F4A824;
+  --green-ok:#2E9E6B;
+  --ink:#1E2A2B;
+  --ink-soft:#5C6E6F;
+  --line:#DCEAE8;
+  --white:#FFFFFF;
+  --radius:14px;
+  --shadow:0 4px 16px rgba(11,61,62,0.08);
+  --font-display:'Poppins', sans-serif;
+  --font-body:'Inter', sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--font-body);
+  background:var(--mint-050);
+  color:var(--ink);
+  min-height:100vh;
+  display:flex;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px;}
+
+/* ---------- SIDEBAR ---------- */
+.sidebar{
+  width:230px;
+  min-width:230px;
+  background:linear-gradient(180deg,var(--teal-900),var(--teal-700));
+  color:var(--mint-100);
+  display:flex;
+  flex-direction:column;
+  padding:22px 14px;
+  position:sticky;
+  top:0;
+  height:100vh;
+  z-index:50;
+}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px 22px 8px;border-bottom:1px solid rgba(255,255,255,0.12);margin-bottom:18px;}
+.brand-mark{
+  width:38px;height:38px;border-radius:10px;background:var(--coral);
+  display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;
+}
+.brand-text h1{font-family:var(--font-display);font-size:16.5px;margin:0;font-weight:700;color:#fff;letter-spacing:.2px;}
+.brand-text span{font-size:10.5px;color:var(--mint-100);opacity:.75;text-transform:uppercase;letter-spacing:.6px;}
+.nav-item{
+  display:flex;align-items:center;gap:11px;
+  padding:11px 12px;border-radius:10px;margin-bottom:3px;
+  cursor:pointer;font-size:14px;font-weight:500;color:#DDEDEB;
+  transition:background .15s ease, color .15s ease;
+  user-select:none;
+}
+.nav-item .ic{font-size:16px;width:20px;text-align:center;}
+.nav-item:hover{background:rgba(255,255,255,0.08);}
+.nav-item.active{background:var(--coral);color:#fff;}
+.sidebar-foot{margin-top:auto;padding:10px 8px;font-size:11px;color:rgba(255,255,255,.55);line-height:1.5;}
+#syncDot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green-ok);margin-right:6px;}
+#syncDot.off{background:var(--coral);}
+
+/* ---------- MAIN ---------- */
+.main{flex:1;min-width:0;padding:26px 30px 60px 30px;}
+.topbar{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:22px;flex-wrap:wrap;gap:12px;}
+.topbar h2{font-family:var(--font-display);font-size:22px;margin:0 0 4px 0;color:var(--teal-900);}
+.topbar p{margin:0;color:var(--ink-soft);font-size:13.5px;}
+.section{display:none;animation:fade .25s ease;}
+.section.active{display:block;}
+@keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+.card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;border:1px solid var(--line);}
+.grid{display:grid;gap:16px;}
+.grid-4{grid-template-columns:repeat(4,1fr);}
+.grid-3{grid-template-columns:repeat(3,1fr);}
+.grid-2{grid-template-columns:2fr 1fr;}
+@media(max-width:1100px){.grid-4{grid-template-columns:repeat(2,1fr);}.grid-2{grid-template-columns:1fr;}}
+@media(max-width:640px){.grid-4,.grid-3{grid-template-columns:1fr 1fr;}}
+
+.stat-card{display:flex;flex-direction:column;gap:6px;}
+.stat-card .lbl{font-size:12px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.4px;}
+.stat-card .val{font-family:var(--font-display);font-size:26px;font-weight:700;color:var(--teal-900);}
+.stat-card .sub{font-size:11.5px;color:var(--ink-soft);}
+.stat-card.warn .val{color:var(--coral-dark);}
+.stat-card.amber .val{color:#B5791A;}
+
+h3.card-title{font-family:var(--font-display);font-size:15.5px;margin:0 0 14px 0;color:var(--teal-900);}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px;}
+thead th{
+  text-align:left;padding:10px 12px;background:var(--mint-100);
+  color:var(--teal-900);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.3px;
+  position:sticky;top:0;
+}
+tbody td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;}
+tbody tr:hover{background:var(--mint-050);}
+.table-wrap{overflow:auto;max-height:60vh;border-radius:10px;border:1px solid var(--line);}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;}
+.pill.ok{background:#DFF5EA;color:var(--green-ok);}
+.pill.low{background:#FFF1DE;color:#B5791A;}
+.pill.out{background:#FFE3E0;color:var(--coral-dark);}
+
+.btn{
+  border:none;border-radius:9px;padding:9px 16px;font-size:13.5px;font-weight:600;
+  cursor:pointer;font-family:var(--font-body);transition:filter .15s, transform .1s;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.btn:active{transform:scale(.97);}
+.btn:disabled{opacity:.55;cursor:not-allowed;transform:none;}
+.btn-primary{background:var(--coral);color:#fff;}
+.btn-primary:hover:not(:disabled){filter:brightness(1.06);}
+.btn-outline{background:#fff;color:var(--teal-700);border:1px solid var(--line);}
+.btn-outline:hover:not(:disabled){background:var(--mint-100);}
+.btn-teal{background:var(--teal-700);color:#fff;}
+.btn-teal:hover:not(:disabled){filter:brightness(1.1);}
+.btn-danger{background:#fff;color:var(--coral-dark);border:1px solid #FFD7D2;}
+.btn-danger:hover:not(:disabled){background:#FFF1EF;}
+.btn-sm{padding:5px 10px;font-size:12px;}
+.icon-btn{background:none;border:none;cursor:pointer;font-size:15px;padding:4px 6px;border-radius:6px;color:var(--ink-soft);}
+.icon-btn:hover{background:var(--mint-100);color:var(--teal-700);}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+input,select,textarea{
+  font-family:var(--font-body);border:1px solid var(--line);border-radius:9px;
+  padding:9px 12px;font-size:13.5px;background:#fff;color:var(--ink);outline:none;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--teal-500);box-shadow:0 0 0 3px rgba(20,122,128,.12);}
+label{font-size:12.5px;font-weight:600;color:var(--teal-900);display:block;margin-bottom:5px;}
+.field{margin-bottom:13px;}
+.search-box{position:relative;flex:1;min-width:220px;}
+.search-box input{width:100%;padding-left:34px;}
+.search-box .ic{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--ink-soft);font-size:14px;}
+
+/* Modal */
+.modal-bg{
+  position:fixed;inset:0;background:rgba(11,61,62,0.45);
+  display:none;align-items:center;justify-content:center;z-index:200;padding:16px;
+}
+.modal-bg.open{display:flex;}
+.modal{
+  background:#fff;border-radius:var(--radius);padding:22px;width:100%;max-width:560px;
+  max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.25);
+}
+.modal h3{font-family:var(--font-display);color:var(--teal-900);margin-top:0;}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px;}
+@media(max-width:520px){.form-grid{grid-template-columns:1fr;}}
+
+/* Toasts */
+#toastBox{position:fixed;bottom:20px;right:20px;display:flex;flex-direction:column;gap:10px;z-index:400;}
+.toast{
+  background:var(--teal-900);color:#fff;padding:12px 16px;border-radius:10px;font-size:13.5px;
+  box-shadow:0 8px 24px rgba(0,0,0,.2);min-width:230px;max-width:340px;
+  display:flex;align-items:flex-start;gap:8px;animation:slideIn .2s ease;
+}
+.toast.success{background:var(--green-ok);}
+.toast.error{background:var(--coral-dark);}
+.toast.warn{background:#B5791A;}
+@keyframes slideIn{from{transform:translateX(30px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+
+/* Error banner (Firestore) */
+#connBanner{
+  display:none;background:#FFF1EF;border:1px solid #FFC9C1;color:var(--coral-dark);
+  padding:10px 14px;border-radius:10px;margin-bottom:16px;font-size:13px;
+  align-items:center;justify-content:space-between;gap:10px;
+}
+#connBanner.show{display:flex;}
+
+/* Loader */
+.loader-line{height:3px;width:100%;background:var(--line);border-radius:4px;overflow:hidden;position:relative;margin-bottom:14px;display:none;}
+.loader-line.show{display:block;}
+.loader-line span{position:absolute;left:-40%;top:0;height:100%;width:40%;background:var(--coral);animation:load 1s infinite linear;}
+@keyframes load{0%{left:-40%;}100%{left:100%;}}
+
+/* Cart / Ventas */
+.cart-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);}
+.cart-item .nm{flex:1;font-size:13.5px;font-weight:600;}
+.cart-item .sub{font-size:11.5px;color:var(--ink-soft);}
+.qty-box{display:flex;align-items:center;gap:6px;}
+.qty-box button{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:700;}
+.qty-box input{width:44px;text-align:center;padding:5px;}
+.totals-box{margin-top:14px;padding-top:14px;border-top:2px dashed var(--line);}
+.totals-row{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;}
+.totals-row.grand{font-size:19px;font-weight:800;color:var(--teal-900);font-family:var(--font-display);}
+.autocomplete-list{
+  position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid var(--line);
+  border-radius:10px;box-shadow:var(--shadow);max-height:260px;overflow:auto;z-index:60;margin-top:4px;
+}
+.ac-item{padding:9px 12px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--line);}
+.ac-item:hover{background:var(--mint-100);}
+.ac-item .m{font-size:11.5px;color:var(--ink-soft);}
+.empty-state{padding:40px 20px;text-align:center;color:var(--ink-soft);}
+.empty-state .big{font-size:34px;margin-bottom:8px;}
+.badge-cat{font-size:11px;background:var(--mint-100);color:var(--teal-700);padding:2px 8px;border-radius:20px;}
+.logo-preview{width:64px;height:64px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--mint-100);}
+.hidden{display:none !important;}
+.mono{font-family:'Courier New',monospace;}
+</style>
+</head>
+<body>
+
+<!-- ============================ SIDEBAR ============================ -->
+<div class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">🐾</div>
+    <div class="brand-text">
+      <h1>Pharma Pet</h1>
+      <span>Veterinaria · Loja</span>
+    </div>
+  </div>
+  <div class="nav-item active" data-target="dashboard"><span class="ic">📊</span> Dashboard</div>
+  <div class="nav-item" data-target="inventario"><span class="ic">📦</span> Inventario</div>
+  <div class="nav-item" data-target="entradas"><span class="ic">📥</span> Entradas</div>
+  <div class="nav-item" data-target="ventas"><span class="ic">🛒</span> Ventas</div>
+  <div class="nav-item" data-target="facturas"><span class="ic">🧾</span> Facturas</div>
+  <div class="nav-item" data-target="movimientos"><span class="ic">🔄</span> Movimientos</div>
+  <div class="nav-item" data-target="empresa"><span class="ic">🏥</span> Empresa</div>
+  <div class="sidebar-foot">
+    <div><span id="syncDot"></span><span id="syncLabel">Conectando…</span></div>
+    <div style="margin-top:6px;">Sin inicio de sesión · Acceso directo</div>
+  </div>
+</div>
+
+<!-- ============================ MAIN ============================ -->
+<div class="main">
+  <div class="loader-line" id="globalLoader"><span></span></div>
+  <div id="connBanner">
+    <span>⚠️ No se pudo conectar con Firestore. Mostrando datos guardados localmente.</span>
+    <button class="btn btn-sm btn-outline" onclick="retryConnection()">Reintentar</button>
+  </div>
+
+  <!-- ---------- DASHBOARD ---------- -->
+  <section class="section active" id="dashboard">
+    <div class="topbar">
+      <div>
+        <h2>Panel de control</h2>
+        <p>Resumen general de <span id="empNameDash">Pharma Pet</span></p>
+      </div>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:16px;">
+      <div class="card stat-card"><div class="lbl">Productos registrados</div><div class="val" id="kpiProductos">0</div><div class="sub">SKU activos</div></div>
+      <div class="card stat-card"><div class="lbl">Unidades en inventario</div><div class="val" id="kpiUnidades">0</div><div class="sub">Suma de stock</div></div>
+      <div class="card stat-card warn"><div class="lbl">Stock crítico</div><div class="val" id="kpiCritico">0</div><div class="sub">Bajo mínimo o agotado</div></div>
+      <div class="card stat-card amber"><div class="lbl">Próximos a vencer</div><div class="val" id="kpiVencer">0</div><div class="sub">≤ 30 días</div></div>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:16px;">
+      <div class="card stat-card"><div class="lbl">Valor total inventario</div><div class="val" id="kpiValorInv">$0.00</div><div class="sub">Stock × precio compra</div></div>
+      <div class="card stat-card"><div class="lbl">Ventas de hoy</div><div class="val" id="kpiVentasHoy">$0.00</div><div class="sub" id="kpiFacturasHoy">0 facturas</div></div>
+      <div class="card stat-card"><div class="lbl">Ventas del mes</div><div class="val" id="kpiVentasMes">$0.00</div><div class="sub" id="kpiFacturasMes">0 facturas</div></div>
+      <div class="card stat-card"><div class="lbl">Facturas emitidas</div><div class="val" id="kpiFacturasTotal">0</div><div class="sub">Histórico total</div></div>
+    </div>
+    <div class="grid grid-2">
+      <div class="card"><h3 class="card-title">Ventas mensuales</h3><canvas id="chartVentasMes" height="130"></canvas></div>
+      <div class="card"><h3 class="card-title">Categorías en inventario</h3><canvas id="chartCategorias" height="130"></canvas></div>
+    </div>
+    <div class="card" style="margin-top:16px;">
+      <h3 class="card-title">Productos más vendidos</h3>
+      <canvas id="chartTopProductos" height="90"></canvas>
+    </div>
+  </section>
+
+  <!-- ---------- INVENTARIO ---------- -->
+  <section class="section" id="inventario">
+    <div class="topbar">
+      <div><h2>Inventario</h2><p>Gestión de productos, stock y vencimientos</p></div>
+      <button class="btn btn-primary" onclick="openProductoModal()">+ Nuevo producto</button>
+    </div>
+    <div class="grid grid-4" style="margin-bottom:16px;">
+      <div class="card stat-card"><div class="lbl">Total productos</div><div class="val" id="invTotalProd">0</div></div>
+      <div class="card stat-card"><div class="lbl">Unidades totales</div><div class="val" id="invUnidades">0</div></div>
+      <div class="card stat-card warn"><div class="lbl">Stock bajo / agotado</div><div class="val" id="invBajos">0</div></div>
+      <div class="card stat-card"><div class="lbl">Valor total</div><div class="val" id="invValor">$0.00</div></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="search-box"><span class="ic">🔍</span><input id="invSearch" placeholder="Buscar por código, nombre, categoría o marca…"></div>
+        <select id="invFiltroEstado">
+          <option value="">Todos los estados</option>
+          <option value="bajo">Stock bajo</option>
+          <option value="agotado">Agotados</option>
+          <option value="vencer">Próx. a vencer</option>
+        </select>
+        <select id="invFiltroCategoria"><option value="">Todas las categorías</option></select>
+        <select id="invOrden">
+          <option value="nombre">Ordenar: Nombre</option>
+          <option value="codigo">Ordenar: Código</option>
+          <option value="precio">Ordenar: Precio</option>
+          <option value="stock">Ordenar: Stock</option>
+          <option value="vencimiento">Ordenar: Vencimiento</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Marca</th><th>P. Compra</th><th>P. Venta</th><th>Stock</th><th>Vence</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="tblInventario"></tbody>
+        </table>
+        <div class="empty-state hidden" id="invEmpty"><div class="big">📦</div>Aún no hay productos registrados.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- ENTRADAS ---------- -->
+  <section class="section" id="entradas">
+    <div class="topbar">
+      <div><h2>Entradas de inventario</h2><p>Registro de compras y reposición de stock</p></div>
+      <button class="btn btn-primary" onclick="openEntradaModal()">+ Nueva entrada</button>
+    </div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Proveedor</th><th>Observación</th><th></th></tr></thead>
+          <tbody id="tblEntradas"></tbody>
+        </table>
+        <div class="empty-state hidden" id="entEmpty"><div class="big">📥</div>No hay entradas registradas todavía.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- VENTAS ---------- -->
+  <section class="section" id="ventas">
+    <div class="topbar"><div><h2>Punto de venta</h2><p>Registra una venta y genera la factura</p></div></div>
+    <div class="grid grid-2">
+      <div class="card">
+        <h3 class="card-title">Buscar producto</h3>
+        <div class="search-box" style="margin-bottom:14px;">
+          <span class="ic">🔍</span>
+          <input id="ventaSearch" placeholder="Código o nombre del producto…" autocomplete="off">
+          <div class="autocomplete-list hidden" id="ventaAutocomplete"></div>
+        </div>
+        <div id="carritoBox"><div class="empty-state" id="carritoEmpty"><div class="big">🛒</div>El carrito está vacío. Busca un producto para comenzar.</div></div>
+      </div>
+      <div class="card">
+        <h3 class="card-title">Datos del cliente</h3>
+        <div class="field">
+          <label><input type="checkbox" id="chkConsumidorFinal" checked style="width:auto;"> Consumidor final</label>
+        </div>
+        <div id="clienteFields">
+          <div class="field"><label>Nombre completo</label><input id="clienteNombre" placeholder="CONSUMIDOR FINAL" disabled></div>
+          <div class="field"><label>Cédula / RUC</label><input id="clienteId" placeholder="9999999999" disabled></div>
+          <div class="field"><label>Teléfono</label><input id="clienteTelefono" placeholder="Opcional"></div>
+        </div>
+        <div class="field">
+          <label>Método de pago</label>
+          <select id="metodoPago"><option value="Efectivo">Efectivo</option><option value="Transferencia">Transferencia</option><option value="Tarjeta">Tarjeta</option></select>
+        </div>
+        <div class="totals-box">
+          <div class="totals-row"><span>Subtotal</span><span id="ventaSubtotal">$0.00</span></div>
+          <div class="totals-row" style="font-size:11.5px;color:var(--ink-soft);"><span>IVA</span><span>No aplica</span></div>
+          <div class="totals-row grand"><span>TOTAL</span><span id="ventaTotal">$0.00</span></div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px;" id="btnFacturar" onclick="procesarVenta()">Generar factura</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- FACTURAS ---------- -->
+  <section class="section" id="facturas">
+    <div class="topbar"><div><h2>Historial de facturas</h2><p>Consulta, reimprime o descarga facturas emitidas</p></div></div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="search-box"><span class="ic">🔍</span><input id="facSearch" placeholder="Buscar por número, cliente, cédula o fecha…"></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>N° Factura</th><th>Fecha</th><th>Cliente</th><th>Identificación</th><th>Método</th><th>Total</th><th></th></tr></thead>
+          <tbody id="tblFacturas"></tbody>
+        </table>
+        <div class="empty-state hidden" id="facEmpty"><div class="big">🧾</div>Todavía no se han emitido facturas.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- MOVIMIENTOS ---------- -->
+  <section class="section" id="movimientos">
+    <div class="topbar"><div><h2>Movimientos</h2><p>Historial cronológico de entradas y salidas de stock</p></div></div>
+    <div class="card">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Fecha</th><th>Hora</th><th>Tipo</th><th>Producto</th><th>Cantidad</th><th>Observación</th></tr></thead>
+          <tbody id="tblMovimientos"></tbody>
+        </table>
+        <div class="empty-state hidden" id="movEmpty"><div class="big">🔄</div>Sin movimientos registrados aún.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- EMPRESA ---------- -->
+  <section class="section" id="empresa">
+    <div class="topbar"><div><h2>Datos de la empresa</h2><p>Esta información aparece impresa en cada factura</p></div></div>
+    <div class="card" style="max-width:640px;">
+      <div style="display:flex;gap:16px;align-items:center;margin-bottom:16px;">
+        <img id="logoPreview" class="logo-preview" src="" alt="Logo">
+        <div class="field" style="margin:0;flex:1;">
+          <label>Logo (URL de imagen)</label>
+          <input id="empLogo" placeholder="https://…">
+        </div>
+      </div>
+      <div class="form-grid">
+        <div class="field"><label>Nombre comercial</label><input id="empNombre" value="PHARMA PET"></div>
+        <div class="field"><label>Razón social</label><input id="empRazon" value="Pharma Pet Veterinaria y Accesorios"></div>
+        <div class="field"><label>RUC</label><input id="empRuc" value="1100000000001"></div>
+        <div class="field"><label>Teléfono</label><input id="empTelefono" value="0999999999"></div>
+        <div class="field" style="grid-column:1/-1;"><label>Dirección</label><input id="empDireccion" value="Loja - Ecuador"></div>
+        <div class="field"><label>Correo</label><input id="empCorreo" value="contacto@pharmapet.com"></div>
+        <div class="field"><label>Próximo N° de factura</label><input id="empSiguienteFactura" value="FAC-000001" disabled></div>
+        <div class="field" style="grid-column:1/-1;"><label>Mensaje para facturas</label><textarea id="empMensaje" rows="2">¡Gracias por confiar en el bienestar de tu mascota!</textarea></div>
+      </div>
+      <button class="btn btn-primary" onclick="guardarEmpresa()">Guardar datos de empresa</button>
+    </div>
+  </section>
+</div>
+
+<!-- ============================ MODALES ============================ -->
+<div class="modal-bg" id="modalProducto">
+  <div class="modal">
+    <h3 id="prodModalTitle">Nuevo producto</h3>
+    <input type="hidden" id="prodId">
+    <div class="form-grid">
+      <div class="field"><label>Código SKU</label><input id="prodSku" placeholder="MED001"></div>
+      <div class="field"><label>Nombre</label><input id="prodNombre" placeholder="Amoxicilina 250mg"></div>
+      <div class="field"><label>Categoría</label>
+        <select id="prodCategoria">
+          <option>Vacunas</option><option>Medicamentos</option><option>Antiparasitarios</option>
+          <option>Alimentos</option><option>Accesorios</option><option>Higiene</option><option>Suplementos</option>
+        </select>
+      </div>
+      <div class="field"><label>Marca</label><input id="prodMarca"></div>
+      <div class="field"><label>Proveedor</label><input id="prodProveedor"></div>
+      <div class="field"><label>Unidad de medida</label><input id="prodUnidad" placeholder="Caja, unidad, frasco…"></div>
+      <div class="field" style="grid-column:1/-1;"><label>Descripción</label><textarea id="prodDescripcion" rows="2"></textarea></div>
+      <div class="field"><label>Precio compra</label><input type="number" step="0.01" min="0" id="prodPrecioCompra"></div>
+      <div class="field"><label>Precio venta</label><input type="number" step="0.01" min="0" id="prodPrecioVenta"></div>
+      <div class="field"><label>Cantidad inicial / Stock</label><input type="number" min="0" id="prodStock"></div>
+      <div class="field"><label>Stock mínimo</label><input type="number" min="0" id="prodStockMin"></div>
+      <div class="field"><label>Stock máximo</label><input type="number" min="0" id="prodStockMax"></div>
+      <div class="field"><label>Fecha de ingreso</label><input type="date" id="prodFechaIngreso"></div>
+      <div class="field"><label>Fecha de vencimiento</label><input type="date" id="prodFechaVencimiento"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalProducto')">Cancelar</button>
+      <button class="btn btn-primary" id="btnGuardarProducto" onclick="guardarProducto()">Guardar producto</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalEntrada">
+  <div class="modal">
+    <h3>Nueva entrada</h3>
+    <input type="hidden" id="entId">
+    <div class="field"><label>Producto</label><select id="entProducto"></select></div>
+    <div class="form-grid">
+      <div class="field"><label>Tipo</label><select id="entTipo"><option value="Compra">Compra</option><option value="Reposición">Reposición</option></select></div>
+      <div class="field"><label>Cantidad</label><input type="number" min="1" id="entCantidad"></div>
+      <div class="field"><label>Proveedor</label><input id="entProveedor"></div>
+      <div class="field"><label>Fecha</label><input type="date" id="entFecha"></div>
+    </div>
+    <div class="field"><label>Observación</label><textarea id="entObservacion" rows="2"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalEntrada')">Cancelar</button>
+      <button class="btn btn-primary" id="btnGuardarEntrada" onclick="guardarEntrada()">Guardar entrada</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-bg" id="modalFactura">
+  <div class="modal" style="max-width:480px;">
+    <h3>Factura generada</h3>
+    <div id="facturaResumen" style="font-size:13.5px;line-height:1.7;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('modalFactura')">Cerrar</button>
+      <button class="btn btn-teal" onclick="descargarPDFActual()">Descargar PDF</button>
+      <button class="btn btn-primary" onclick="imprimirFacturaActual()">Imprimir</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+
+<!-- ============================ FIREBASE (ES Modules) ============================ -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, getDoc, setDoc,
+  onSnapshot, runTransaction, query, orderBy, serverTimestamp
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ================================================================
+   CONFIGURACIÓN DE FIREBASE
+   ⚠️ REEMPLAZA estos valores por los de tu propio proyecto Firebase
+   (Firebase Console → Configuración del proyecto → Tus apps → SDK setup).
+   ================================================================ */
+const firebaseConfig = {
+  apiKey: "TU_API_KEY",
+  authDomain: "TU_PROYECTO.firebaseapp.com",
+  projectId: "TU_PROYECTO",
+  storageBucket: "TU_PROYECTO.appspot.com",
+  messagingSenderId: "000000000000",
+  appId: "TU_APP_ID"
+};
+
+let db = null;
+let firestoreListo = false;
+
+try {
+  const app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+} catch (e) {
+  console.error("Error inicializando Firebase:", e);
+}
+
+/* ================================================================
+   ESTADO GLOBAL EN MEMORIA (se llena desde Firestore vía onSnapshot,
+   y se respalda en localStorage como caché temporal de contingencia)
+   ================================================================ */
+window.state = {
+  productos: [],
+  entradas: [],
+  facturas: [],
+  empresa: {
+    nombre: "PHARMA PET", razon: "Pharma Pet Veterinaria y Accesorios", ruc: "1100000000001",
+    direccion: "Loja - Ecuador", telefono: "0999999999", correo: "contacto@pharmapet.com",
+    mensaje: "¡Gracias por confiar en el bienestar de tu mascota!", logo: "", ultimoFacturaNum: 0
+  },
+  carrito: []
+};
+
+const LS_KEY = "pharmapet_cache_v1";
+function guardarCacheLocal(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(window.state)); }catch(e){ console.warn("No se pudo escribir localStorage", e); }
+}
+function cargarCacheLocal(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){
+      const data = JSON.parse(raw);
+      Object.assign(window.state, data);
+      return true;
+    }
+  }catch(e){ console.warn("No se pudo leer localStorage", e); }
+  return false;
+}
+
+/* Envuelve cualquier promesa con un tiempo máximo de espera (5s) */
+function conTimeout(promesa, ms = 5000){
+  return Promise.race([
+    promesa,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("TIMEOUT")), ms))
+  ]);
+}
+
+function setSyncStatus(ok){
+  const dot = document.getElementById("syncDot");
+  const lbl = document.getElementById("syncLabel");
+  const banner = document.getElementById("connBanner");
+  firestoreListo = ok;
+  if(ok){
+    dot.classList.remove("off");
+    lbl.textContent = "Sincronizado en tiempo real";
+    banner.classList.remove("show");
+  } else {
+    dot.classList.add("off");
+    lbl.textContent = "Sin conexión a Firestore";
+    banner.classList.add("show");
+  }
+}
+
+function mostrarLoader(show){
+  document.getElementById("globalLoader").classList.toggle("show", show);
+}
+
+window.retryConnection = function(){
+  toast("Reintentando conexión con Firestore…", "warn");
+  iniciarListeners();
+};
+
+/* ================================================================
+   TOASTS
+   ================================================================ */
+window.toast = function(msg, type = ""){
+  const box = document.getElementById("toastBox");
+  const el = document.createElement("div");
+  el.className = "toast " + type;
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; setTimeout(() => el.remove(), 300); }, 3200);
+};
+
+/* ================================================================
+   LISTENERS EN TIEMPO REAL (onSnapshot) — fuente principal: Firestore
+   ================================================================ */
+let unsubs = [];
+function limpiarListeners(){ unsubs.forEach(u => { try{u();}catch(e){} }); unsubs = []; }
+
+function iniciarListeners(){
+  if(!db){ setSyncStatus(false); cargarCacheLocal(); renderAll(); return; }
+  limpiarListeners();
+  mostrarLoader(true);
+  let recibioAlgo = false;
+
+  const timeoutId = setTimeout(() => {
+    if(!recibioAlgo){
+      mostrarLoader(false);
+      setSyncStatus(false);
+      cargarCacheLocal();
+      renderAll();
+      toast("Tiempo de espera agotado. Usando datos locales.", "error");
+    }
+  }, 5000);
+
+  try{
+    unsubs.push(onSnapshot(collection(db, "productos"), snap => {
+      recibioAlgo = true; clearTimeout(timeoutId); mostrarLoader(false); setSyncStatus(true);
+      window.state.productos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      guardarCacheLocal(); renderAll();
+    }, err => manejarErrorSnapshot(err)));
+
+    unsubs.push(onSnapshot(query(collection(db, "entradas"), orderBy("fecha", "desc")), snap => {
+      recibioAlgo = true; clearTimeout(timeoutId); mostrarLoader(false); setSyncStatus(true);
+      window.state.entradas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      guardarCacheLocal(); renderAll();
+    }, err => manejarErrorSnapshot(err)));
+
+    unsubs.push(onSnapshot(query(collection(db, "facturas"), orderBy("creadoEn", "desc")), snap => {
+      recibioAlgo = true; clearTimeout(timeoutId); mostrarLoader(false); setSyncStatus(true);
+      window.state.facturas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      guardarCacheLocal(); renderAll();
+    }, err => manejarErrorSnapshot(err)));
+
+    unsubs.push(onSnapshot(doc(db, "empresa", "config"), snap => {
+      recibioAlgo = true; clearTimeout(timeoutId); mostrarLoader(false); setSyncStatus(true);
+      if(snap.exists()){ Object.assign(window.state.empresa, snap.data()); }
+      guardarCacheLocal(); renderAll();
+    }, err => manejarErrorSnapshot(err)));
+
+  }catch(e){
+    manejarErrorSnapshot(e);
+  }
+}
+
+function manejarErrorSnapshot(err){
+  console.error("Error de Firestore:", err);
+  mostrarLoader(false);
+  setSyncStatus(false);
+  cargarCacheLocal();
+  renderAll();
+  toast("Error de conexión con Firestore. Puedes reintentar.", "error");
+}
+
+/* ================================================================
+   OPERACIONES CRUD — con try/catch y fallback a caché local
+   ================================================================ */
+window.crearProducto = async function(data){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(addDoc(collection(db, "productos"), data));
+};
+window.actualizarProducto = async function(id, data){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(updateDoc(doc(db, "productos", id), data));
+};
+window.eliminarProductoDB = async function(id){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(deleteDoc(doc(db, "productos", id)));
+};
+window.crearEntradaDB = async function(data){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(addDoc(collection(db, "entradas"), data));
+};
+window.guardarEmpresaDB = async function(data){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(setDoc(doc(db, "empresa", "config"), data, { merge: true }));
+};
+
+/* Transacción: incrementa el correlativo de factura de forma segura */
+window.obtenerSiguienteFacturaDB = async function(){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  const ref = doc(db, "empresa", "config");
+  return conTimeout(runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const actual = snap.exists() ? (snap.data().ultimoFacturaNum || 0) : 0;
+    const siguiente = actual + 1;
+    tx.set(ref, { ultimoFacturaNum: siguiente }, { merge: true });
+    return siguiente;
+  }));
+};
+window.crearFacturaDB = async function(data){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(addDoc(collection(db, "facturas"), data));
+};
+window.actualizarStockDB = async function(id, nuevoStock){
+  if(!db) throw new Error("Sin conexión a la base de datos");
+  return conTimeout(updateDoc(doc(db, "productos", id), { stock: nuevoStock }));
+};
+
+/* Exponer render / init al scope global para el segundo bloque de script */
+window.__iniciarListeners = iniciarListeners;
+
+iniciarListeners();
+</script>
+
+<!-- ============================ LÓGICA DE INTERFAZ ============================ -->
+<script>
+/* ================================================================
+   NAVEGACIÓN
+   ================================================================ */
+document.querySelectorAll(".nav-item").forEach(item => {
+  item.addEventListener("click", () => {
+    document.querySelectorAll(".nav-item").forEach(i => i.classList.remove("active"));
+    document.querySelectorAll(".section").forEach(s => s.classList.remove("active"));
+    item.classList.add("active");
+    document.getElementById(item.dataset.target).classList.add("active");
+  });
+});
+
+function closeModal(id){ document.getElementById(id).classList.remove("open"); }
+function openModal(id){ document.getElementById(id).classList.add("open"); }
+document.querySelectorAll(".modal-bg").forEach(bg => {
+  bg.addEventListener("click", e => { if(e.target === bg) bg.classList.remove("open"); });
+});
+
+function fmt(n){ return "$" + (Number(n)||0).toFixed(2); }
+function hoyISO(){ return new Date().toISOString().split("T")[0]; }
+function diasHasta(fechaStr){
+  if(!fechaStr) return Infinity;
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const f = new Date(fechaStr + "T00:00:00");
+  return Math.round((f - hoy) / 86400000);
+}
+
+/* ================================================================
+   RENDER GENERAL — se llama cada vez que cambian los datos (onSnapshot)
+   ================================================================ */
+let charts = {};
+
+function renderAll(){
+  try{
+    renderEmpresa();
+    renderDashboard();
+    renderInventario();
+    renderEntradas();
+    renderFacturas();
+    renderMovimientos();
+    poblarSelectProductoEntrada();
+  }catch(e){
+    console.error("Error al renderizar:", e);
+  }
+}
+
+/* ---------- EMPRESA ---------- */
+function renderEmpresa(){
+  const e = window.state.empresa;
+  document.getElementById("empNombre").value = e.nombre || "";
+  document.getElementById("empRazon").value = e.razon || "";
+  document.getElementById("empRuc").value = e.ruc || "";
+  document.getElementById("empDireccion").value = e.direccion || "";
+  document.getElementById("empTelefono").value = e.telefono || "";
+  document.getElementById("empCorreo").value = e.correo || "";
+  document.getElementById("empMensaje").value = e.mensaje || "";
+  document.getElementById("empLogo").value = e.logo || "";
+  document.getElementById("empNameDash").textContent = e.nombre || "Pharma Pet";
+  document.getElementById("empSiguienteFactura").value = "FAC-" + String((e.ultimoFacturaNum||0)+1).padStart(6,"0");
+  const logoImg = document.getElementById("logoPreview");
+  logoImg.src = e.logo || "";
+  logoImg.style.display = e.logo ? "block" : "none";
+}
+
+async function guardarEmpresa(){
+  const data = {
+    nombre: document.getElementById("empNombre").value.trim() || "PHARMA PET",
+    razon: document.getElementById("empRazon").value.trim(),
+    ruc: document.getElementById("empRuc").value.trim(),
+    direccion: document.getElementById("empDireccion").value.trim(),
+    telefono: document.getElementById("empTelefono").value.trim(),
+    correo: document.getElementById("empCorreo").value.trim(),
+    mensaje: document.getElementById("empMensaje").value.trim(),
+    logo: document.getElementById("empLogo").value.trim()
+  };
+  try{
+    await window.guardarEmpresaDB(data);
+    Object.assign(window.state.empresa, data);
+    toast("Datos de empresa guardados", "success");
+  }catch(e){
+    console.error(e);
+    Object.assign(window.state.empresa, data);
+    renderEmpresa();
+    toast("No se pudo guardar en Firestore. Guardado localmente.", "error");
+  }
+}
+
+/* ---------- DASHBOARD ---------- */
+function renderDashboard(){
+  const productos = window.state.productos;
+  const totalProductos = productos.length;
+  const totalUnidades = productos.reduce((a,p) => a + (Number(p.stock)||0), 0);
+  const critico = productos.filter(p => (Number(p.stock)||0) <= (Number(p.stockMin)||0)).length;
+  const porVencer = productos.filter(p => diasHasta(p.fechaVencimiento) <= 30 && diasHasta(p.fechaVencimiento) >= 0).length;
+  const valorInv = productos.reduce((a,p) => a + (Number(p.stock)||0) * (Number(p.precioCompra)||0), 0);
+
+  document.getElementById("kpiProductos").textContent = totalProductos;
+  document.getElementById("kpiUnidades").textContent = totalUnidades;
+  document.getElementById("kpiCritico").textContent = critico;
+  document.getElementById("kpiVencer").textContent = porVencer;
+  document.getElementById("kpiValorInv").textContent = fmt(valorInv);
+
+  const hoy = hoyISO();
+  const mesActual = hoy.slice(0,7);
+  const facturasHoy = window.state.facturas.filter(f => f.fecha === hoy);
+  const facturasMes = window.state.facturas.filter(f => (f.fecha||"").slice(0,7) === mesActual);
+  document.getElementById("kpiVentasHoy").textContent = fmt(facturasHoy.reduce((a,f)=>a+(Number(f.total)||0),0));
+  document.getElementById("kpiFacturasHoy").textContent = facturasHoy.length + " facturas";
+  document.getElementById("kpiVentasMes").textContent = fmt(facturasMes.reduce((a,f)=>a+(Number(f.total)||0),0));
+  document.getElementById("kpiFacturasMes").textContent = facturasMes.length + " facturas";
+  document.getElementById("kpiFacturasTotal").textContent = window.state.facturas.length;
+
+  dibujarCharts();
+}
+
+function dibujarCharts(){
+  if(typeof Chart === "undefined") return;
+
+  // Ventas mensuales (últimos 6 meses)
+  const meses = [];
+  const totalesPorMes = [];
+  const now = new Date();
+  for(let i=5;i>=0;i--){
+    const d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+    const key = d.toISOString().slice(0,7);
+    meses.push(d.toLocaleDateString("es-EC",{month:"short",year:"2-digit"}));
+    const total = window.state.facturas.filter(f => (f.fecha||"").slice(0,7) === key)
+      .reduce((a,f)=>a+(Number(f.total)||0),0);
+    totalesPorMes.push(total);
+  }
+  renderChart("chartVentasMes", "bar", meses, [{label:"Ventas ($)", data: totalesPorMes, backgroundColor:"#147A80", borderRadius:6}]);
+
+  // Categorías en inventario
+  const catMap = {};
+  window.state.productos.forEach(p => { catMap[p.categoria] = (catMap[p.categoria]||0) + (Number(p.stock)||0); });
+  renderChart("chartCategorias", "doughnut", Object.keys(catMap), [{
+    data: Object.values(catMap),
+    backgroundColor: ["#147A80","#FF6B5C","#F4A824","#2E9E6B","#0F5257","#8B5CF6","#EC4899"]
+  }]);
+
+  // Top productos vendidos
+  const ventasPorProducto = {};
+  window.state.facturas.forEach(f => (f.items||[]).forEach(it => {
+    ventasPorProducto[it.nombre] = (ventasPorProducto[it.nombre]||0) + (Number(it.cantidad)||0);
+  }));
+  const top = Object.entries(ventasPorProducto).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  renderChart("chartTopProductos", "bar", top.map(t=>t[0]), [{label:"Unidades vendidas", data: top.map(t=>t[1]), backgroundColor:"#FF6B5C", borderRadius:6}], true);
+}
+
+function renderChart(canvasId, type, labels, datasets, horizontal=false){
+  const ctx = document.getElementById(canvasId);
+  if(!ctx) return;
+  if(charts[canvasId]) charts[canvasId].destroy();
+  charts[canvasId] = new Chart(ctx, {
+    type, data: { labels, datasets },
+    options: {
+      indexAxis: horizontal ? 'y' : 'x',
+      plugins:{ legend:{ display: type==="doughnut" } },
+      scales: type === "doughnut" ? {} : { y:{ beginAtZero:true } }
+    }
+  });
+}
+
+/* ---------- INVENTARIO ---------- */
+function estadoProducto(p){
+  const stock = Number(p.stock)||0;
+  if(stock <= 0) return "out";
+  if(stock <= (Number(p.stockMin)||0)) return "low";
+  return "ok";
+}
+function etiquetaEstado(p){
+  const dias = diasHasta(p.fechaVencimiento);
+  if(dias <= 30 && dias >= 0) return `<span class="pill low">Vence en ${dias}d</span>`;
+  const est = estadoProducto(p);
+  if(est==="out") return '<span class="pill out">Agotado</span>';
+  if(est==="low") return '<span class="pill low">Stock bajo</span>';
+  return '<span class="pill ok">Normal</span>';
+}
+
+function poblarCategoriasFiltro(){
+  const sel = document.getElementById("invFiltroCategoria");
+  const actuales = new Set(Array.from(sel.options).map(o=>o.value));
+  const cats = [...new Set(window.state.productos.map(p=>p.categoria).filter(Boolean))];
+  cats.forEach(c => { if(!actuales.has(c)){ const o = document.createElement("option"); o.value=c; o.textContent=c; sel.appendChild(o);} });
+}
+
+function renderInventario(){
+  poblarCategoriasFiltro();
+  let list = [...window.state.productos];
+
+  const term = (document.getElementById("invSearch").value||"").toLowerCase().trim();
+  if(term){
+    list = list.filter(p =>
+      (p.sku||"").toLowerCase().includes(term) ||
+      (p.nombre||"").toLowerCase().includes(term) ||
+      (p.categoria||"").toLowerCase().includes(term) ||
+      (p.marca||"").toLowerCase().includes(term)
+    );
+  }
+  const estadoF = document.getElementById("invFiltroEstado").value;
+  if(estadoF === "bajo") list = list.filter(p => estadoProducto(p)==="low");
+  if(estadoF === "agotado") list = list.filter(p => estadoProducto(p)==="out");
+  if(estadoF === "vencer") list = list.filter(p => { const d=diasHasta(p.fechaVencimiento); return d<=30 && d>=0; });
+  const catF = document.getElementById("invFiltroCategoria").value;
+  if(catF) list = list.filter(p => p.categoria === catF);
+
+  const orden = document.getElementById("invOrden").value;
+  const cmp = {
+    nombre:(a,b)=> (a.nombre||"").localeCompare(b.nombre||""),
+    codigo:(a,b)=> (a.sku||"").localeCompare(b.sku||""),
+    precio:(a,b)=> (Number(a.precioVenta)||0)-(Number(b.precioVenta)||0),
+    stock:(a,b)=> (Number(a.stock)||0)-(Number(b.stock)||0),
+    vencimiento:(a,b)=> diasHasta(a.fechaVencimiento)-diasHasta(b.fechaVencimiento)
+  };
+  list.sort(cmp[orden] || cmp.nombre);
+
+  document.getElementById("invTotalProd").textContent = window.state.productos.length;
+  document.getElementById("invUnidades").textContent = window.state.productos.reduce((a,p)=>a+(Number(p.stock)||0),0);
+  document.getElementById("invBajos").textContent = window.state.productos.filter(p=>estadoProducto(p)!=="ok").length;
+  document.getElementById("invValor").textContent = fmt(window.state.productos.reduce((a,p)=>a+(Number(p.stock)||0)*(Number(p.precioCompra)||0),0));
+
+  const tbody = document.getElementById("tblInventario");
+  document.getElementById("invEmpty").classList.toggle("hidden", list.length>0);
+  tbody.innerHTML = list.map(p => `
+    <tr>
+      <td class="mono">${esc(p.sku)}</td>
+      <td><strong>${esc(p.nombre)}</strong><div style="font-size:11px;color:var(--ink-soft);">${esc(p.marca||"")}</div></td>
+      <td><span class="badge-cat">${esc(p.categoria||"")}</span></td>
+      <td>${esc(p.marca||"-")}</td>
+      <td>${fmt(p.precioCompra)}</td>
+      <td>${fmt(p.precioVenta)}</td>
+      <td>${Number(p.stock)||0} <span style="color:var(--ink-soft);font-size:11px;">/ ${p.stockMax||"-"}</span></td>
+      <td>${p.fechaVencimiento || "-"}</td>
+      <td>${etiquetaEstado(p)}</td>
+      <td>
+        <button class="icon-btn" title="Editar" onclick="openProductoModal('${p.id}')">✏️</button>
+        <button class="icon-btn" title="Eliminar" onclick="confirmarEliminarProducto('${p.id}')">🗑️</button>
+      </td>
+    </tr>`).join("");
+}
+
+function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+["invSearch","invFiltroEstado","invFiltroCategoria","invOrden"].forEach(id=>{
+  document.getElementById(id).addEventListener("input", renderInventario);
+  document.getElementById(id).addEventListener("change", renderInventario);
+});
+
+function openProductoModal(id){
+  document.getElementById("prodModalTitle").textContent = id ? "Editar producto" : "Nuevo producto";
+  document.getElementById("prodId").value = id || "";
+  if(id){
+    const p = window.state.productos.find(x=>x.id===id);
+    if(!p) return;
+    document.getElementById("prodSku").value = p.sku||"";
+    document.getElementById("prodNombre").value = p.nombre||"";
+    document.getElementById("prodCategoria").value = p.categoria||"Vacunas";
+    document.getElementById("prodMarca").value = p.marca||"";
+    document.getElementById("prodProveedor").value = p.proveedor||"";
+    document.getElementById("prodUnidad").value = p.unidad||"";
+    document.getElementById("prodDescripcion").value = p.descripcion||"";
+    document.getElementById("prodPrecioCompra").value = p.precioCompra||0;
+    document.getElementById("prodPrecioVenta").value = p.precioVenta||0;
+    document.getElementById("prodStock").value = p.stock||0;
+    document.getElementById("prodStockMin").value = p.stockMin||0;
+    document.getElementById("prodStockMax").value = p.stockMax||0;
+    document.getElementById("prodFechaIngreso").value = p.fechaIngreso||"";
+    document.getElementById("prodFechaVencimiento").value = p.fechaVencimiento||"";
+  } else {
+    ["prodSku","prodNombre","prodMarca","prodProveedor","prodUnidad","prodDescripcion","prodFechaVencimiento"].forEach(id=>document.getElementById(id).value="");
+    ["prodPrecioCompra","prodPrecioVenta","prodStock","prodStockMin","prodStockMax"].forEach(id=>document.getElementById(id).value=0);
+    document.getElementById("prodCategoria").value = "Vacunas";
+    document.getElementById("prodFechaIngreso").value = hoyISO();
+  }
+  openModal("modalProducto");
+}
+
+async function guardarProducto(){
+  const id = document.getElementById("prodId").value;
+  const sku = document.getElementById("prodSku").value.trim();
+  const nombre = document.getElementById("prodNombre").value.trim();
+  if(!sku || !nombre){ toast("SKU y nombre son obligatorios", "warn"); return; }
+
+  const dup = window.state.productos.find(p => p.sku===sku && p.id!==id);
+  if(dup){ toast("Ya existe un producto con ese código SKU", "warn"); return; }
+
+  const data = {
+    sku, nombre,
+    categoria: document.getElementById("prodCategoria").value,
+    marca: document.getElementById("prodMarca").value.trim(),
+    proveedor: document.getElementById("prodProveedor").value.trim(),
+    unidad: document.getElementById("prodUnidad").value.trim(),
+    descripcion: document.getElementById("prodDescripcion").value.trim(),
+    precioCompra: parseFloat(document.getElementById("prodPrecioCompra").value)||0,
+    precioVenta: parseFloat(document.getElementById("prodPrecioVenta").value)||0,
+    stock: parseInt(document.getElementById("prodStock").value)||0,
+    stockMin: parseInt(document.getElementById("prodStockMin").value)||0,
+    stockMax: parseInt(document.getElementById("prodStockMax").value)||0,
+    fechaIngreso: document.getElementById("prodFechaIngreso").value,
+    fechaVencimiento: document.getElementById("prodFechaVencimiento").value
+  };
+
+  const btn = document.getElementById("btnGuardarProducto");
+  btn.disabled = true; btn.textContent = "Guardando…";
+  try{
+    if(id){ await window.actualizarProducto(id, data); toast("Producto actualizado", "success"); }
+    else{ await window.crearProducto(data); toast("Producto agregado", "success"); }
+    closeModal("modalProducto");
+  }catch(e){
+    console.error(e);
+    toast("No se pudo guardar en Firestore. Verifica tu conexión.", "error");
+  }finally{
+    btn.disabled = false; btn.textContent = "Guardar producto";
+  }
+}
+
+function confirmarEliminarProducto(id){
+  const p = window.state.productos.find(x=>x.id===id);
+  if(!p) return;
+  if(confirm(`¿Eliminar el producto "${p.nombre}"? Esta acción no se puede deshacer.`)){
+    eliminarProducto(id);
+  }
+}
+async function eliminarProducto(id){
+  try{
+    await window.eliminarProductoDB(id);
+    toast("Producto eliminado", "success");
+  }catch(e){
+    console.error(e);
+    toast("No se pudo eliminar. Verifica tu conexión.", "error");
+  }
+}
+
+/* ---------- ENTRADAS ---------- */
+function poblarSelectProductoEntrada(){
+  const sel = document.getElementById("entProducto");
+  const seleccionado = sel.value;
+  sel.innerHTML = window.state.productos.map(p => `<option value="${p.id}">${esc(p.sku)} — ${esc(p.nombre)}</option>`).join("");
+  if(seleccionado) sel.value = seleccionado;
+}
+
+function openEntradaModal(){
+  document.getElementById("entId").value = "";
+  document.getElementById("entCantidad").value = 1;
+  document.getElementById("entProveedor").value = "";
+  document.getElementById("entObservacion").value = "";
+  document.getElementById("entFecha").value = hoyISO();
+  document.getElementById("entTipo").value = "Compra";
+  poblarSelectProductoEntrada();
+  if(window.state.productos.length === 0){ toast("Registra primero un producto en Inventario", "warn"); return; }
+  openModal("modalEntrada");
+}
+
+async function guardarEntrada(){
+  const productoId = document.getElementById("entProducto").value;
+  const cantidad = parseInt(document.getElementById("entCantidad").value)||0;
+  const producto = window.state.productos.find(p=>p.id===productoId);
+  if(!producto){ toast("Selecciona un producto válido", "warn"); return; }
+  if(cantidad <= 0){ toast("La cantidad debe ser mayor a cero", "warn"); return; }
+
+  const data = {
+    productoId,
+    productoNombre: producto.nombre,
+    productoSku: producto.sku,
+    tipo: document.getElementById("entTipo").value,
+    cantidad,
+    proveedor: document.getElementById("entProveedor").value.trim(),
+    fecha: document.getElementById("entFecha").value || hoyISO(),
+    observacion: document.getElementById("entObservacion").value.trim(),
+    creadoEn: Date.now()
+  };
+
+  const btn = document.getElementById("btnGuardarEntrada");
+  btn.disabled = true; btn.textContent = "Guardando…";
+  try{
+    await window.crearEntradaDB(data);
+    const nuevoStock = (Number(producto.stock)||0) + cantidad;
+    await window.actualizarStockDB(productoId, nuevoStock);
+    toast("Entrada registrada y stock actualizado", "success");
+    closeModal("modalEntrada");
+  }catch(e){
+    console.error(e);
+    toast("No se pudo registrar la entrada. Verifica tu conexión.", "error");
+  }finally{
+    btn.disabled = false; btn.textContent = "Guardar entrada";
+  }
+}
+
+function renderEntradas(){
+  const tbody = document.getElementById("tblEntradas");
+  const list = window.state.entradas;
+  document.getElementById("entEmpty").classList.toggle("hidden", list.length>0);
+  tbody.innerHTML = list.map(e => `
+    <tr>
+      <td>${e.fecha||"-"}</td>
+      <td><strong>${esc(e.productoNombre)}</strong><div class="mono" style="font-size:11px;color:var(--ink-soft);">${esc(e.productoSku||"")}</div></td>
+      <td><span class="badge-cat">${esc(e.tipo)}</span></td>
+      <td>+${e.cantidad}</td>
+      <td>${esc(e.proveedor||"-")}</td>
+      <td>${esc(e.observacion||"-")}</td>
+      <td></td>
+    </tr>`).join("");
+}
+
+/* ---------- VENTAS / CARRITO ---------- */
+const ventaSearchInput = document.getElementById("ventaSearch");
+const acList = document.getElementById("ventaAutocomplete");
+
+ventaSearchInput.addEventListener("input", () => {
+  const term = ventaSearchInput.value.toLowerCase().trim();
+  if(!term){ acList.classList.add("hidden"); acList.innerHTML=""; return; }
+  const resultados = window.state.productos.filter(p =>
+    (p.sku||"").toLowerCase().includes(term) || (p.nombre||"").toLowerCase().includes(term)
+  ).slice(0, 8);
+  if(resultados.length === 0){ acList.innerHTML = `<div class="ac-item">Sin resultados</div>`; }
+  else{
+    acList.innerHTML = resultados.map(p => `
+      <div class="ac-item" onclick="agregarAlCarrito('${p.id}')">
+        <strong>${esc(p.nombre)}</strong> <span class="mono">(${esc(p.sku)})</span>
+        <div class="m">Stock: ${p.stock} · ${fmt(p.precioVenta)}</div>
+      </div>`).join("");
+  }
+  acList.classList.remove("hidden");
+});
+document.addEventListener("click", (e) => { if(!e.target.closest(".search-box")) acList.classList.add("hidden"); });
+
+function agregarAlCarrito(productoId){
+  const p = window.state.productos.find(x=>x.id===productoId);
+  if(!p) return;
+  if((Number(p.stock)||0) <= 0){ toast("Producto sin stock disponible", "warn"); return; }
+  const existente = window.state.carrito.find(i=>i.productoId===productoId);
+  if(existente){
+    if(existente.cantidad + 1 > p.stock){ toast("No hay suficiente stock", "warn"); return; }
+    existente.cantidad++;
+  } else {
+    window.state.carrito.push({ productoId, codigo: p.sku, nombre: p.nombre, precioUnitario: Number(p.precioVenta)||0, cantidad: 1, stockDisponible: Number(p.stock)||0 });
+  }
+  ventaSearchInput.value = "";
+  acList.classList.add("hidden");
+  renderCarrito();
+}
+
+function cambiarCantidad(productoId, delta){
+  const item = window.state.carrito.find(i=>i.productoId===productoId);
+  if(!item) return;
+  const nueva = item.cantidad + delta;
+  if(nueva <= 0){ window.state.carrito = window.state.carrito.filter(i=>i.productoId!==productoId); }
+  else if(nueva > item.stockDisponible){ toast("No hay suficiente stock", "warn"); return; }
+  else { item.cantidad = nueva; }
+  renderCarrito();
+}
+function setCantidad(productoId, val){
+  const item = window.state.carrito.find(i=>i.productoId===productoId);
+  if(!item) return;
+  let n = parseInt(val)||0;
+  if(n < 0) n = 0;
+  if(n > item.stockDisponible){ toast("No hay suficiente stock", "warn"); n = item.stockDisponible; }
+  if(n === 0){ window.state.carrito = window.state.carrito.filter(i=>i.productoId!==productoId); }
+  else { item.cantidad = n; }
+  renderCarrito();
+}
+function quitarDelCarrito(productoId){
+  window.state.carrito = window.state.carrito.filter(i=>i.productoId!==productoId);
+  renderCarrito();
+}
+
+function renderCarrito(){
+  const box = document.getElementById("carritoBox");
+  if(window.state.carrito.length === 0){
+    box.innerHTML = `<div class="empty-state" id="carritoEmpty"><div class="big">🛒</div>El carrito está vacío. Busca un producto para comenzar.</div>`;
+  } else {
+    box.innerHTML = window.state.carrito.map(i => `
+      <div class="cart-item">
+        <div style="flex:1;">
+          <div class="nm">${esc(i.nombre)}</div>
+          <div class="sub mono">${esc(i.codigo)} · ${fmt(i.precioUnitario)} c/u</div>
+        </div>
+        <div class="qty-box">
+          <button onclick="cambiarCantidad('${i.productoId}',-1)">−</button>
+          <input type="number" min="0" value="${i.cantidad}" onchange="setCantidad('${i.productoId}', this.value)">
+          <button onclick="cambiarCantidad('${i.productoId}',1)">+</button>
+        </div>
+        <div style="width:70px;text-align:right;font-weight:700;">${fmt(i.precioUnitario*i.cantidad)}</div>
+        <button class="icon-btn" onclick="quitarDelCarrito('${i.productoId}')">✕</button>
+      </div>`).join("");
+  }
+  const subtotal = window.state.carrito.reduce((a,i)=>a+i.precioUnitario*i.cantidad,0);
+  document.getElementById("ventaSubtotal").textContent = fmt(subtotal);
+  document.getElementById("ventaTotal").textContent = fmt(subtotal);
+}
+
+document.getElementById("chkConsumidorFinal").addEventListener("change", function(){
+  const nombre = document.getElementById("clienteNombre");
+  const idInput = document.getElementById("clienteId");
+  if(this.checked){
+    nombre.value = "CONSUMIDOR FINAL"; nombre.disabled = true;
+    idInput.value = "9999999999"; idInput.disabled = true;
+  } else {
+    nombre.value = ""; nombre.disabled = false;
+    idInput.value = ""; idInput.disabled = false;
+  }
+});
+
+async function procesarVenta(){
+  if(window.state.carrito.length === 0){ toast("Agrega al menos un producto a la venta", "warn"); return; }
+
+  const esConsumidorFinal = document.getElementById("chkConsumidorFinal").checked;
+  const clienteNombre = esConsumidorFinal ? "CONSUMIDOR FINAL" : (document.getElementById("clienteNombre").value.trim() || "CONSUMIDOR FINAL");
+  const clienteId = esConsumidorFinal ? "9999999999" : (document.getElementById("clienteId").value.trim() || "9999999999");
+  const clienteTelefono = document.getElementById("clienteTelefono").value.trim();
+  const metodoPago = document.getElementById("metodoPago").value;
+
+  // Validar stock una última vez contra datos actuales
+  for(const item of window.state.carrito){
+    const p = window.state.productos.find(x=>x.id===item.productoId);
+    if(!p || item.cantidad > (Number(p.stock)||0)){
+      toast(`Stock insuficiente para ${item.nombre}`, "error");
+      return;
+    }
+  }
+
+  const items = window.state.carrito.map(i => ({
+    codigo: i.codigo, nombre: i.nombre, cantidad: i.cantidad,
+    precioUnitario: i.precioUnitario, subtotal: +(i.precioUnitario*i.cantidad).toFixed(2)
+  }));
+  const total = items.reduce((a,i)=>a+i.subtotal,0);
+  const ahora = new Date();
+
+  const btn = document.getElementById("btnFacturar");
+  btn.disabled = true; btn.textContent = "Procesando…";
+  try{
+    const numero = await window.obtenerSiguienteFacturaDB();
+    const numeroFactura = "FAC-" + String(numero).padStart(6,"0");
+    const facturaData = {
+      numero: numeroFactura,
+      fecha: hoyISO(),
+      hora: ahora.toLocaleTimeString("es-EC"),
+      cliente: { nombre: clienteNombre, identificacion: clienteId, telefono: clienteTelefono },
+      metodoPago, items, subtotal: total, total,
+      creadoEn: Date.now()
+    };
+    await window.crearFacturaDB(facturaData);
+
+    // Actualizar stock y registrar movimiento de salida (vía colección "entradas" con tipo Venta se evita;
+    // usamos la propia factura como registro de salida para el historial de movimientos)
+    for(const item of window.state.carrito){
+      const p = window.state.productos.find(x=>x.id===item.productoId);
+      const nuevoStock = (Number(p.stock)||0) - item.cantidad;
+      await window.actualizarStockDB(item.productoId, nuevoStock);
+    }
+
+    window.state.carrito = [];
+    renderCarrito();
+    toast("Factura generada correctamente", "success");
+    mostrarResumenFactura(facturaData);
+  }catch(e){
+    console.error(e);
+    toast("No se pudo generar la factura. Verifica tu conexión e inténtalo de nuevo.", "error");
+  }finally{
+    btn.disabled = false; btn.textContent = "Generar factura";
+  }
+}
+
+/* ---------- FACTURAS / HISTORIAL ---------- */
+function renderFacturas(){
+  const term = (document.getElementById("facSearch").value||"").toLowerCase().trim();
+  let list = [...window.state.facturas];
+  if(term){
+    list = list.filter(f =>
+      (f.numero||"").toLowerCase().includes(term) ||
+      (f.cliente?.nombre||"").toLowerCase().includes(term) ||
+      (f.cliente?.identificacion||"").toLowerCase().includes(term) ||
+      (f.fecha||"").includes(term)
+    );
+  }
+  const tbody = document.getElementById("tblFacturas");
+  document.getElementById("facEmpty").classList.toggle("hidden", list.length>0);
+  tbody.innerHTML = list.map(f => `
+    <tr>
+      <td class="mono">${esc(f.numero)}</td>
+      <td>${esc(f.fecha)} ${esc(f.hora||"")}</td>
+      <td>${esc(f.cliente?.nombre)}</td>
+      <td class="mono">${esc(f.cliente?.identificacion)}</td>
+      <td>${esc(f.metodoPago)}</td>
+      <td><strong>${fmt(f.total)}</strong></td>
+      <td>
+        <button class="icon-btn" title="Ver / Reimprimir" onclick='verFactura(${JSON.stringify(f.id)})'>👁️</button>
+      </td>
+    </tr>`).join("");
+}
+document.getElementById("facSearch").addEventListener("input", renderFacturas);
+
+function verFactura(id){
+  const f = window.state.facturas.find(x=>x.id===id);
+  if(!f) return;
+  mostrarResumenFactura(f);
+}
+
+let facturaActualParaImprimir = null;
+function mostrarResumenFactura(f){
+  facturaActualParaImprimir = f;
+  const filas = f.items.map(it => `${it.codigo} · ${it.nombre} · x${it.cantidad} · ${fmt(it.subtotal)}`).join("<br>");
+  document.getElementById("facturaResumen").innerHTML = `
+    <strong>${esc(f.numero)}</strong> — ${esc(f.fecha)} ${esc(f.hora||"")}<br>
+    Cliente: ${esc(f.cliente.nombre)} (${esc(f.cliente.identificacion)})<br>
+    Método de pago: ${esc(f.metodoPago)}<br><br>
+    ${filas}<br><br>
+    <strong style="font-size:16px;">TOTAL: ${fmt(f.total)}</strong>`;
+  openModal("modalFactura");
+}
+
+/* ---------- IMPRESIÓN ---------- */
+function generarHTMLFactura(f){
+  const emp = window.state.empresa;
+  const filasHtml = f.items.map(it => `
+    <tr>
+      <td>${esc(it.codigo)}</td>
+      <td>${esc(it.nombre)}</td>
+      <td style="text-align:center;">${it.cantidad}</td>
+      <td style="text-align:right;">${fmt(it.precioUnitario)}</td>
+      <td style="text-align:right;">${fmt(it.subtotal)}</td>
+    </tr>`).join("");
+  return `
+  <html><head><meta charset="UTF-8"><title>${esc(f.numero)}</title>
+  <style>
+    body{font-family:Arial,sans-serif;color:#111;padding:24px;max-width:720px;margin:auto;}
+    .enc{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F5257;padding-bottom:12px;margin-bottom:16px;}
+    .enc img{max-height:60px;}
+    h1{font-size:18px;color:#0F5257;margin:0;}
+    table{width:100%;border-collapse:collapse;margin-top:14px;}
+    th{background:#EAF6F4;text-align:left;padding:6px 8px;font-size:12px;}
+    td{padding:6px 8px;font-size:13px;border-bottom:1px solid #eee;}
+    .totales{margin-top:14px;text-align:right;font-size:14px;}
+    .totales .g{font-size:18px;font-weight:bold;color:#0F5257;}
+    .foot{margin-top:26px;font-size:11.5px;color:#555;text-align:center;}
+    @media print{ @page{ margin:12mm; } }
+  </style></head>
+  <body>
+    <div class="enc">
+      <div>
+        ${emp.logo ? `<img src="${esc(emp.logo)}">` : ""}
+        <h1>${esc(emp.nombre)}</h1>
+        <div style="font-size:12px;">${esc(emp.razon)}<br>RUC: ${esc(emp.ruc)}<br>${esc(emp.direccion)}<br>Tel: ${esc(emp.telefono)} · ${esc(emp.correo)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:15px;font-weight:bold;">${esc(f.numero)}</div>
+        <div style="font-size:12px;">${esc(f.fecha)} ${esc(f.hora||"")}</div>
+        <div style="font-size:12px;">Pago: ${esc(f.metodoPago)}</div>
+      </div>
+    </div>
+    <div style="font-size:13px;"><strong>Cliente:</strong> ${esc(f.cliente.nombre)} &nbsp; <strong>ID:</strong> ${esc(f.cliente.identificacion)}</div>
+    <table>
+      <thead><tr><th>Código</th><th>Producto</th><th style="text-align:center;">Cant.</th><th style="text-align:right;">P. Unit.</th><th style="text-align:right;">Subtotal</th></tr></thead>
+      <tbody>${filasHtml}</tbody>
+    </table>
+    <div class="totales">
+      <div>Subtotal: ${fmt(f.subtotal)}</div>
+      <div style="font-size:11.5px;color:#777;">IVA: No aplica</div>
+      <div class="g">TOTAL A PAGAR: ${fmt(f.total)}</div>
+    </div>
+    <div class="foot">${esc(emp.mensaje||"")}</div>
+  </body></html>`;
+}
+
+function imprimirFacturaActual(){
+  if(!facturaActualParaImprimir) return;
+  imprimirFactura(facturaActualParaImprimir);
+}
+function imprimirFactura(f){
+  const html = generarHTMLFactura(f);
+  const ventana = window.open("", "_blank", "width=800,height=900");
+  if(!ventana){ toast("El navegador bloqueó la ventana de impresión. Habilita las ventanas emergentes.", "warn"); return; }
+  ventana.document.open();
+  ventana.document.write(html);
+  ventana.document.close();
+  ventana.onload = () => {
+    ventana.focus();
+    ventana.print();
+  };
+  // Respaldo por si onload no dispara en algunos navegadores
+  setTimeout(() => { try{ ventana.focus(); ventana.print(); }catch(e){} }, 600);
+}
+
+/* ---------- PDF (jsPDF) ---------- */
+function descargarPDFActual(){
+  if(!facturaActualParaImprimir) return;
+  descargarPDF(facturaActualParaImprimir);
+}
+function descargarPDF(f){
+  try{
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const emp = window.state.empresa;
+    let y = 18;
+    doc.setFontSize(14); doc.setTextColor(15,82,87);
+    doc.text(emp.nombre || "PHARMA PET", 15, y); y+=6;
+    doc.setFontSize(9); doc.setTextColor(60,60,60);
+    doc.text(`${emp.razon || ""}`, 15, y); y+=5;
+    doc.text(`RUC: ${emp.ruc||""}  ·  ${emp.direccion||""}`, 15, y); y+=5;
+    doc.text(`Tel: ${emp.telefono||""}  ·  ${emp.correo||""}`, 15, y); y+=10;
+
+    doc.setFontSize(12); doc.setTextColor(0,0,0);
+    doc.text(`Factura: ${f.numero}`, 15, y);
+    doc.text(`Fecha: ${f.fecha} ${f.hora||""}`, 120, y); y+=6;
+    doc.setFontSize(10);
+    doc.text(`Cliente: ${f.cliente.nombre}   ID: ${f.cliente.identificacion}`, 15, y); y+=6;
+    doc.text(`Método de pago: ${f.metodoPago}`, 15, y); y+=8;
+
+    doc.setFillColor(234,246,244);
+    doc.rect(15, y, 180, 7, "F");
+    doc.setFontSize(9);
+    doc.text("Código", 17, y+5);
+    doc.text("Producto", 45, y+5);
+    doc.text("Cant.", 120, y+5);
+    doc.text("P. Unit.", 145, y+5);
+    doc.text("Subtotal", 170, y+5);
+    y += 10;
+    f.items.forEach(it => {
+      doc.text(String(it.codigo), 17, y);
+      doc.text(String(it.nombre).slice(0,32), 45, y);
+      doc.text(String(it.cantidad), 122, y);
+      doc.text(fmt(it.precioUnitario), 145, y);
+      doc.text(fmt(it.subtotal), 170, y);
+      y += 6;
+      if(y > 270){ doc.addPage(); y = 20; }
+    });
+    y += 6;
+    doc.setDrawColor(200,200,200); doc.line(120,y,195,y); y+=6;
+    doc.setFontSize(10); doc.text(`Subtotal: ${fmt(f.subtotal)}`, 145, y); y+=6;
+    doc.setFontSize(13); doc.setTextColor(15,82,87);
+    doc.text(`TOTAL: ${fmt(f.total)}`, 145, y);
+
+    doc.save(`${f.numero}.pdf`);
+    toast("PDF descargado", "success");
+  }catch(e){
+    console.error(e);
+    toast("No se pudo generar el PDF", "error");
+  }
+}
+
+/* ---------- MOVIMIENTOS ---------- */
+function renderMovimientos(){
+  const entradas = window.state.entradas.map(e => ({
+    fecha: e.fecha, hora: "", tipo: "Entrada · " + (e.tipo||""), producto: e.productoNombre, cantidad: "+"+e.cantidad, obs: e.observacion||"", ts: e.creadoEn||0
+  }));
+  const salidas = [];
+  window.state.facturas.forEach(f => (f.items||[]).forEach(it => {
+    salidas.push({ fecha: f.fecha, hora: f.hora||"", tipo: "Salida · Venta", producto: it.nombre, cantidad: "-"+it.cantidad, obs: "Factura " + f.numero, ts: f.creadoEn||0 });
+  }));
+  const todos = [...entradas, ...salidas].sort((a,b)=> (b.ts||0)-(a.ts||0));
+  const tbody = document.getElementById("tblMovimientos");
+  document.getElementById("movEmpty").classList.toggle("hidden", todos.length>0);
+  tbody.innerHTML = todos.map(m => `
+    <tr>
+      <td>${esc(m.fecha)}</td><td>${esc(m.hora)}</td>
+      <td><span class="badge-cat">${esc(m.tipo)}</span></td>
+      <td>${esc(m.producto)}</td>
+      <td>${esc(m.cantidad)}</td>
+      <td>${esc(m.obs)}</td>
+    </tr>`).join("");
+}
+
+/* Exponer funciones usadas en atributos onclick del HTML */
+Object.assign(window, {
+  openProductoModal, guardarProducto, confirmarEliminarProducto,
+  openEntradaModal, guardarEntrada,
+  agregarAlCarrito, cambiarCantidad, setCantidad, quitarDelCarrito, procesarVenta,
+  verFactura, imprimirFacturaActual, descargarPDFActual, closeModal, guardarEmpresa
+});
+</script>
+</body>
+</html>
